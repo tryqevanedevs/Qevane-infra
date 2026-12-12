@@ -1,0 +1,22 @@
+name: Validate compose deployment
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 scripts/prepare.py
+      - run: cp .env.example .env
+      - run: docker compose config --quiet
+      - run: docker compose up --build -d
+      - run: bash scripts/smoke.sh
+      - if: always()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down -v

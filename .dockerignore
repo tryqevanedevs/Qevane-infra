@@ -1,0 +1,4 @@
+.git
+.env
+.sources/**/.git
+.sources/**/node_modules

@@ -1,0 +1,60 @@
+services:
+  fixture:
+    build:
+      context: .
+      dockerfile: docker/fixture.Dockerfile
+    environment:
+      QEVANE_FIXTURE_PORT: "8545"
+    restart: unless-stopped
+  archive:
+    build:
+      context: .
+      dockerfile: docker/archive.Dockerfile
+    volumes:
+      - archive_data:/data
+    restart: unless-stopped
+  api:
+    build:
+      context: .sources/Qevane-api
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8787"
+      QEVANE_RPC_URL: http://fixture:8545
+      QEVANE_CHAIN_ID: "1"
+      QEVANE_ARCHIVE_URL: http://archive:8080
+      QEVANE_WRITE_TOKEN: ${QEVANE_WRITE_TOKEN:?set development token}
+    ports:
+      - "127.0.0.1:8787:8787"
+    depends_on:
+      - fixture
+      - archive
+    restart: unless-stopped
+  worker:
+    build:
+      context: .
+      dockerfile: docker/worker.Dockerfile
+    environment:
+      QEVANE_API_URL: http://api:8787
+      QEVANE_START_BLOCK: "42"
+      QEVANE_CONFIRMATIONS: "12"
+      QEVANE_WRITE_TOKEN: ${QEVANE_WRITE_TOKEN:?set development token}
+      QEVANE_CHECKPOINT: /data/checkpoint.json
+    volumes:
+      - checkpoint_data:/data
+    depends_on:
+      - api
+    restart: on-failure
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes:
+      - ./.sources/Qevane-observability/prometheus:/etc/prometheus:ro
+      - metrics_data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      - api
+    restart: unless-stopped
+volumes:
+  archive_data:
+  checkpoint_data:
+  metrics_data:
